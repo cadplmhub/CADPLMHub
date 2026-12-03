@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Free online PDF and image tools. Convert images to PDF, merge and split PDFs, resize and compress images in your browser.">
+  <title>CADPLMHub — Free PDF & Image Tools</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-icon">C</span><span>CADPLM<span class="accent">Hub</span></span></a>
+    <nav><a href="#tools">Tools</a><a href="#how">How it works</a><a href="#about">About</a></nav>
+    <a class="nav-cta" href="#tools">Explore tools</a>
+  </header>
+
+  <main>
+    <section class="tools-section landing-tools" id="tools">
+      <div class="section-heading"><div><div class="eyebrow">CADPLMHUB TOOLKIT</div><h2>Free PDF & Image Tools</h2></div><p>Choose a tool to get started. Fast, simple and browser-based.</p></div>
+      <div class="tool-grid">
+        <button class="tool-card" data-tool="image-pdf"><span class="tool-icon purple">▧</span><span class="tool-title">Images to PDF</span><span class="tool-desc">Turn JPG and PNG images into one PDF.</span><span class="tool-link">Open tool ↗</span></button>
+        <button class="tool-card" data-tool="merge"><span class="tool-icon blue">▤</span><span class="tool-title">Merge PDF</span><span class="tool-desc">Combine multiple PDF files into one.</span><span class="tool-link">Open tool ↗</span></button>
+        <button class="tool-card" data-tool="split"><span class="tool-icon orange">⊞</span><span class="tool-title">Split PDF</span><span class="tool-desc">Extract a page range into a new PDF.</span><span class="tool-link">Open tool ↗</span></button>
+        <button class="tool-card" data-tool="resize"><span class="tool-icon green">⌗</span><span class="tool-title">Resize Image</span><span class="tool-desc">Change image dimensions and download.</span><span class="tool-link">Open tool ↗</span></button>
+        <button class="tool-card" data-tool="compress"><span class="tool-icon pink">◉</span><span class="tool-title">Compress Image</span><span class="tool-desc">Reduce image file size with quality control.</span><span class="tool-link">Open tool ↗</span></button>
+        <button class="tool-card coming"><span class="tool-icon gray">▧</span><span class="tool-title">Word / Excel to PDF</span><span class="tool-desc">Document conversion is planned for a future update.</span><span class="tool-link">Coming soon</span></button>
+      </div>
+    </section>
+
+    <section class="workspace" id="workspace" hidden>
+      <div class="workspace-head"><div><div class="eyebrow">CADPLMHUB TOOL</div><h2 id="tool-heading">Images to PDF</h2></div><button id="close-tool" class="close-btn" aria-label="Close tool">✕</button></div>
+      <div id="tool-content"></div>
+      <p class="privacy-note">🔒 Files are processed locally in your browser and are not uploaded to our server.</p>
+    </section>
+
+    <section class="how-section" id="how">
+      <div class="eyebrow">MADE TO BE SIMPLE</div><h2>Three steps. That's it.</h2>
+      <div class="steps"><div><b>01</b><h3>Choose a tool</h3><p>Select the PDF or image task you need.</p></div><div><b>02</b><h3>Add your file</h3><p>Select files from your device.</p></div><div><b>03</b><h3>Download</h3><p>Process your file and save the result.</p></div></div>
+    </section>
+    <section class="about" id="about"><h2>Useful tools. No fuss.</h2><p>CADPLMHub is a collection of simple utilities for documents and images. More tools will be added over time.</p></section>
+  </main>
+  <footer><a class="brand" href="#"><span class="brand-icon">C</span><span>CADPLM<span class="accent">Hub</span></span></a><span>© <span id="year"></span> CADPLMHub. Built for everyday productivity.</span></footer>
+  <script src="script.js"></script>
+</body>
+</html>
