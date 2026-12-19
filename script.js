@@ -1,81 +1,82 @@
-const $ = s => document.querySelector(s);
-const workspace = $('#workspace'), content = $('#tool-content');
-$('#year').textContent = new Date().getFullYear();
-let activeTool = '';
+const $=s=>document.querySelector(s),workspace=$('#workspace'),content=$('#tool-content');
+$('#year').textContent=new Date().getFullYear();
+document.querySelectorAll('[data-tool]').forEach(card=>card.addEventListener('click',()=>openTool(card.dataset.tool)));
+$('#close-tool').addEventListener('click',()=>{workspace.hidden=true;content.innerHTML='';});
+const templates={
 
-document.querySelectorAll('[data-tool]').forEach(card => card.addEventListener('click', () => openTool(card.dataset.tool)));
-$('#close-tool').addEventListener('click', () => { workspace.hidden = true; activeTool = ''; });
+'pdf-word':`<div class="dropzone"><strong>Convert PDF text to Word</strong><p>For selectable-text PDFs. Layout, images and formatting may not be preserved. Scanned PDFs are not supported here.</p><input id="files" type="file" accept="application/pdf,.pdf"></div><div class="action-row"><button class="action-btn" id="run">Create Word file</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'pdf-excel':`<div class="dropzone"><strong>Extract PDF text to Excel</strong><p>Simple row extraction only. Complex tables, scanned pages and formatting may not convert accurately.</p><input id="files" type="file" accept="application/pdf,.pdf"></div><div class="action-row"><button class="action-btn" id="run">Create Excel file</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'image-word':`<div class="dropzone"><strong>Read an image into Word</strong><p>OCR reads printed English text. The original image and layout are not retained.</p><input id="files" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="action-row"><button class="action-btn" id="run">Recognize &amp; create Word</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'image-excel':`<div class="dropzone"><strong>Read an image into Excel</strong><p>OCR reads printed English text. Rows are approximate, not guaranteed to match table columns.</p><input id="files" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="action-row"><button class="action-btn" id="run">Recognize &amp; create Excel</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'image-pdf':`<div class="dropzone"><strong>Select images to convert into a PDF</strong><p>Choose JPG, PNG or WebP images. They will be placed in the selected order.</p><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></div><div class="action-row"><button class="action-btn" id="run">Create PDF</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'merge':`<div class="dropzone"><strong>Select two or more PDF files</strong><p>PDFs will be merged in the order selected.</p><input id="files" type="file" accept="application/pdf,.pdf" multiple></div><div class="action-row"><button class="action-btn" id="run">Merge PDFs</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'split':`<div class="dropzone"><strong>Select a PDF to extract pages</strong><p>Enter the page numbers or range to keep, for example: 1-3,5.</p><input id="files" type="file" accept="application/pdf,.pdf"></div><div class="field"><label for="pages">Pages to extract</label><input id="pages" type="text" placeholder="1-3,5"></div><div class="action-row"><button class="action-btn" id="run">Extract pages</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'resize':`<div class="dropzone"><strong>Select an image to resize</strong><p>Output is saved as a PNG image.</p><input id="files" type="file" accept="image/*"></div><div class="field"><label>Width (px) <input id="width" type="number" min="1" step="1" placeholder="e.g. 1200"></label><label>Height (px) <input id="height" type="number" min="1" step="1" placeholder="e.g. 800"></label></div><div class="action-row"><button class="action-btn" id="run">Resize image</button></div><div class="status" id="status" aria-live="polite"></div>`,
+'compress':`<div class="dropzone"><strong>Select an image to compress</strong><p>Choose output quality. Lower quality usually means a smaller file. Output is JPEG.</p><input id="files" type="file" accept="image/*"></div><div class="field"><label for="quality">Quality (0.1–1.0)</label><input id="quality" type="number" min=".1" max="1" step=".1" value=".7"></div><div class="action-row"><button class="action-btn" id="run">Compress image</button></div><div class="status" id="status" aria-live="polite"></div>`};
+const titles={'image-pdf':'Images to PDF',merge:'Merge PDF',split:'Split PDF',resize:'Resize Image',compress:'Compress Image','pdf-word':'PDF to Word','pdf-excel':'PDF to Excel','image-word':'Image to Word','image-excel':'Image to Excel'};
+function openTool(name){if(!templates[name])return;$('#tool-heading').textContent=titles[name];content.innerHTML=templates[name];workspace.hidden=false;workspace.scrollIntoView({behavior:'smooth',block:'start'});$('#run').addEventListener('click',()=>runTool(name));}
+function say(msg,error=false){const el=$('#status');if(el){el.textContent=msg;el.style.color=error?'#bd4545':'#277d60';}}
+function download(bytes,filename,type){const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+function selected(){return Array.from($('#files').files||[]);}
+async function runTool(name){const files=selected();if(!files.length){say('Please select a file first.',true);return;}const btn=$('#run');btn.disabled=true;say('Processing…');try{
+if(['image-pdf','merge','split'].includes(name)&&!window.PDFLib)throw new Error('PDF library was not loaded. Connect to the internet and refresh.');
+if(['pdf-word','pdf-excel','image-word','image-excel'].includes(name)){
+ const toWord=name.endsWith('word'),fromPdf=name.startsWith('pdf-');
+ if(toWord&&!window.docx)throw new Error('Word export library unavailable. Check your internet connection.');
+ if(!toWord&&!window.XLSX)throw new Error('Excel export library unavailable. Check your internet connection.');
+ let pages=[];
+ if(fromPdf){
+   if(!window.pdfjsLib)throw new Error('PDF reader library unavailable. Check your internet connection.');
+   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer())}).promise;
+   try{for(let pg=1;pg<=pdf.numPages;pg++){
+     say(`Reading PDF page ${pg} of ${pdf.numPages}…`);
+     const page=await pdf.getPage(pg),text=await page.getTextContent(),lines=pdfTextLines(text.items);
+     pages.push(lines);
+   }}finally{await pdf.destroy();}
+ } else {
+   if(!window.Tesseract)throw new Error('OCR library unavailable. Check your internet connection.');
+   say('Loading English OCR model…');
+   const worker=await Tesseract.createWorker('eng');
+   try{say('Recognizing text in image…');const result=await worker.recognize(files[0]);pages=[result.data.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)];}
+   finally{await worker.terminate();}
+ }
+ if(!pages.some(lines=>lines.some(line=>line.trim())))throw new Error(fromPdf?'No selectable text found. Scanned PDFs need OCR.':'No recognizable text found in this image.');
+ if(toWord){
+   const children=[];
+   pages.forEach((lines,index)=>{if(index)children.push(new docx.Paragraph({text:`Page ${index+1}`,pageBreakBefore:true}));lines.forEach(line=>children.push(new docx.Paragraph({text:line})));});
+   const document=new docx.Document({sections:[{children}]});
+   const blob=await docx.Packer.toBlob(document);
+   download(await blob.arrayBuffer(),fromPdf?'CADPLMHub-pdf-to-word.docx':'CADPLMHub-image-to-word.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+ }else{
+   const workbook=XLSX.utils.book_new();
+   pages.forEach((lines,i)=>{
+     const rows=lines.map(line=>line.split(/\t| {2,}|\s+\|\s+/).map(x=>x.trim()).filter(Boolean));
+     const sheet=XLSX.utils.aoa_to_sheet(rows.length?rows:[['']]);
+     sheet['!cols']=[{wch:45},{wch:24},{wch:24},{wch:24}];
+     XLSX.utils.book_append_sheet(workbook,sheet,`Page ${i+1}`.slice(0,31));
+   });
+   const bytes=XLSX.write(workbook,{bookType:'xlsx',type:'array'});
+   download(bytes,fromPdf?'CADPLMHub-pdf-to-excel.xlsx':'CADPLMHub-image-to-excel.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ }
+ say('Done! Download started. Please review extracted text and table columns for accuracy.');
+}
+else if(name==='image-pdf'){const pdf=await PDFLib.PDFDocument.create();for(const file of files){const bytes=await file.arrayBuffer();let img;if(file.type==='image/jpeg')img=await pdf.embedJpg(bytes);else if(file.type==='image/png')img=await pdf.embedPng(bytes);else img=await pdf.embedPng(await imageToBytes(file,'image/png',1));const dims=img.scale(1),page=pdf.addPage([dims.width,dims.height]);page.drawImage(img,{x:0,y:0,width:dims.width,height:dims.height});}download(await pdf.save(),'CADPLMHub-images.pdf','application/pdf');say('Done! Your PDF download has started.');}
+else if(name==='merge'){if(files.length<2)throw new Error('Please select at least two PDF files.');const merged=await PDFLib.PDFDocument.create();for(const f of files){const src=await PDFLib.PDFDocument.load(await f.arrayBuffer());const pages=await merged.copyPages(src,src.getPageIndices());pages.forEach(p=>merged.addPage(p));}download(await merged.save(),'CADPLMHub-merged.pdf','application/pdf');say('Done! Your merged PDF download has started.');}
+else if(name==='split'){const src=await PDFLib.PDFDocument.load(await files[0].arrayBuffer()),raw=$('#pages').value.trim();if(!raw)throw new Error('Enter page numbers or a range, such as 1-3,5.');const total=src.getPageCount(),indexes=new Set();raw.split(',').forEach(part=>{const p=part.trim();if(/^\d+-\d+$/.test(p)){let[a,b]=p.split('-').map(Number);if(a>b)[a,b]=[b,a];if(a<1||b>total)throw new Error(`Page numbers must be between 1 and ${total}.`);for(let n=a;n<=b;n++)indexes.add(n-1);}else if(/^\d+$/.test(p)){const n=Number(p);if(n<1||n>total)throw new Error(`Page numbers must be between 1 and ${total}.`);indexes.add(n-1);}else throw new Error('Invalid page format. Use 1-3,5.');});const arr=[...indexes].sort((a,b)=>a-b),out=await PDFLib.PDFDocument.create(),pages=await out.copyPages(src,arr);pages.forEach(p=>out.addPage(p));download(await out.save(),'CADPLMHub-extracted-pages.pdf','application/pdf');say('Done! Your extracted PDF download has started.');}
+else if(name==='resize'||name==='compress'){const f=files[0],img=await loadImage(f),canvas=document.createElement('canvas');let w=img.naturalWidth,h=img.naturalHeight;if(name==='resize'){const rawW=$('#width').value.trim(),rawH=$('#height').value.trim(),nw=Number(rawW),nh=Number(rawH);if(!rawW&&!rawH)throw new Error('Enter a target width or height.');if((rawW&&(!Number.isSafeInteger(nw)||nw<1))||(rawH&&(!Number.isSafeInteger(nh)||nh<1)))throw new Error('Enter positive whole-number dimensions.');if(rawW&&rawH){w=nw;h=nh;}else if(rawW){w=nw;h=Math.max(1,Math.round(img.naturalHeight*nw/img.naturalWidth));}else{h=nh;w=Math.max(1,Math.round(img.naturalWidth*nh/img.naturalHeight));}}canvas.width=w;canvas.height=h;if(canvas.width!==w||canvas.height!==h)throw new Error('These dimensions are too large for this browser.');const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas is not supported.');if(name==='compress'){ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);}ctx.drawImage(img,0,0,w,h);const rawQ=name==='compress'?Number($('#quality').value):1;if(name==='compress'&&(!Number.isFinite(rawQ)||rawQ<.1||rawQ>1))throw new Error('Quality must be between 0.1 and 1.0.');const mime=name==='resize'?'image/png':'image/jpeg';const blob=await new Promise(resolve=>canvas.toBlob(resolve,mime,rawQ));if(!blob)throw new Error('Could not process this image.');download(await blob.arrayBuffer(),name==='resize'?'CADPLMHub-resized.png':'CADPLMHub-compressed.jpg',mime);say(`Done! Original: ${(f.size/1024).toFixed(1)} KB. New file: ${(blob.size/1024).toFixed(1)} KB.`);}
+}catch(e){say(e.message||'Something went wrong. Please try another file.',true);}finally{btn.disabled=false;}}
 
-const templates = {
-'image-pdf': `<div class="dropzone"><strong>Select images to convert into a PDF</strong><p>Choose JPG, PNG or WebP images. They will be placed in the selected order.</p><input id="files" type="file" accept="image/*" multiple></div><div class="action-row"><button class="action-btn" id="run">Create PDF</button></div><div class="status" id="status" aria-live="polite"></div>`,
-'merge': `<div class="dropzone"><strong>Select two or more PDF files</strong><p>PDFs will be merged in the order selected.</p><input id="files" type="file" accept="application/pdf,.pdf" multiple></div><div class="action-row"><button class="action-btn" id="run">Merge PDFs</button></div><div class="status" id="status" aria-live="polite"></div>`,
-'split': `<div class="dropzone"><strong>Select a PDF to extract pages</strong><p>Enter the page numbers or range to keep, for example: 1-3,5.</p><input id="files" type="file" accept="application/pdf,.pdf"></div><div class="field"><label for="pages">Pages to extract</label><input id="pages" type="text" placeholder="1-3,5"></div><div class="action-row"><button class="action-btn" id="run">Extract pages</button></div><div class="status" id="status" aria-live="polite"></div>`,
-'resize': `<div class="dropzone"><strong>Select an image to resize</strong><p>Output is saved as a PNG image.</p><input id="files" type="file" accept="image/*"></div><div class="field"><label>Width (px) <input id="width" type="number" min="1" placeholder="e.g. 1200"></label><label>Height (px) <input id="height" type="number" min="1" placeholder="e.g. 800"></label></div><div class="action-row"><button class="action-btn" id="run">Resize image</button></div><div class="status" id="status" aria-live="polite"></div>`,
-'compress': `<div class="dropzone"><strong>Select an image to compress</strong><p>Choose output quality. Lower quality usually means a smaller file.</p><input id="files" type="file" accept="image/*"></div><div class="field"><label for="quality">Quality (0.1–1.0)</label><input id="quality" type="number" min=".1" max="1" step=".1" value=".7"></div><div class="action-row"><button class="action-btn" id="run">Compress image</button></div><div class="status" id="status" aria-live="polite"></div>`
-};
-const titles = {'image-pdf':'Images to PDF','merge':'Merge PDF','split':'Split PDF','resize':'Resize Image','compress':'Compress Image'};
-function openTool(name) {
-  activeTool = name;
-  $('#tool-heading').textContent = titles[name];
-  content.innerHTML = templates[name];
-  workspace.hidden = false;
-  workspace.scrollIntoView({behavior:'smooth',block:'start'});
-  $('#run').addEventListener('click', () => runTool(name));
+function pdfTextLines(items){
+ const rows=[];
+ for(const it of items){if(typeof it.str!=='string'||!it.str.trim())continue;
+   const x=it.transform?.[4]??0,y=it.transform?.[5]??0;
+   let row=rows.find(r=>Math.abs(r.y-y)<2.5);
+   if(!row){row={y,items:[]};rows.push(row);}
+   row.items.push({x,text:it.str});
+ }
+ rows.sort((a,b)=>b.y-a.y);
+ return rows.map(row=>row.items.sort((a,b)=>a.x-b.x).map(it=>it.text).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean);
 }
-function say(msg, error=false) { const el=$('#status'); if(el){el.textContent=msg;el.style.color=error?'#bd4545':'#277d60';} }
-function download(bytes, filename, type) {
-  const blob = new Blob([bytes], {type});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download=filename; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
-}
-function selected() { return Array.from($('#files').files || []); }
-async function runTool(name) {
-  const files=selected();
-  if(!files.length){say('Please select a file first.',true);return;}
-  const btn=$('#run'); btn.disabled=true; say('Processing…');
-  try {
-    if(name==='image-pdf') {
-      const {PDFDocument}=PDFLib, pdf=await PDFDocument.create();
-      for(const file of files) {
-        const bytes=await file.arrayBuffer();
-        let img, dims;
-        if(file.type==='image/jpeg') {img=await pdf.embedJpg(bytes);dims=img.scale(1);}
-        else if(file.type==='image/png') {img=await pdf.embedPng(bytes);dims=img.scale(1);}
-        else {
-          const data=await imageToBytes(file,'image/png',1);
-          img=await pdf.embedPng(data);dims=img.scale(1);
-        }
-        const page=pdf.addPage([dims.width,dims.height]);page.drawImage(img,{x:0,y:0,width:dims.width,height:dims.height});
-      }
-      download(await pdf.save(),'CADPLMHub-images.pdf','application/pdf');say('Done! Your PDF download has started.');
-    } else if(name==='merge') {
-      if(files.length<2) throw new Error('Please select at least two PDF files.');
-      const {PDFDocument}=PDFLib, merged=await PDFDocument.create();
-      for(const f of files){const src=await PDFDocument.load(await f.arrayBuffer());const pages=await merged.copyPages(src,src.getPageIndices());pages.forEach(p=>merged.addPage(p));}
-      download(await merged.save(),'CADPLMHub-merged.pdf','application/pdf');say('Done! Your merged PDF download has started.');
-    } else if(name==='split') {
-      const src=await PDFLib.PDFDocument.load(await files[0].arrayBuffer());
-      const raw=$('#pages').value.trim(); if(!raw) throw new Error('Enter page numbers or a range, such as 1-3,5.');
-      const indexes=new Set();
-      raw.split(',').forEach(part=>{const p=part.trim();if(/^\d+-\d+$/.test(p)){let [a,b]=p.split('-').map(Number);if(a>b)[a,b]=[b,a];for(let n=a;n<=b;n++)indexes.add(n-1);}else if(/^\d+$/.test(p))indexes.add(Number(p)-1);else throw new Error('Invalid page format. Use 1-3,5.');});
-      const total=src.getPageCount(), arr=[...indexes].sort((a,b)=>a-b);
-      if(arr.some(i=>i<0||i>=total)) throw new Error(`Page numbers must be between 1 and ${total}.`);
-      const out=await PDFLib.PDFDocument.create();const pages=await out.copyPages(src,arr);pages.forEach(p=>out.addPage(p));
-      download(await out.save(),'CADPLMHub-extracted-pages.pdf','application/pdf');say('Done! Your extracted PDF download has started.');
-    } else if(name==='resize'||name==='compress') {
-      const f=files[0], img=await loadImage(f), canvas=document.createElement('canvas');
-      let w=img.naturalWidth,h=img.naturalHeight;
-      if(name==='resize'){const nw=Number($('#width').value),nh=Number($('#height').value);if(!nw&&!nh)throw new Error('Enter a target width or height.');if(nw&&nh){w=nw;h=nh;}else if(nw){h=Math.round(img.naturalHeight*nw/img.naturalWidth);w=nw;}else{w=Math.round(img.naturalWidth*nh/img.naturalHeight);h=nh;}}
-      canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);
-      const quality=name==='compress'?Math.min(1,Math.max(.1,Number($('#quality').value)||.7)):.92;
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
-      if(!blob)throw new Error('Could not process this image format.');
-      download(await blob.arrayBuffer(),name==='resize'?'CADPLMHub-resized.jpg':'CADPLMHub-compressed.jpg','image/jpeg');
-      say(`Done! Original: ${(f.size/1024).toFixed(1)} KB. New file: ${(blob.size/1024).toFixed(1)} KB.`);
-    }
-  } catch(e) { say(e.message || 'Something went wrong. Please try another file.',true); }
-  finally { btn.disabled=false; }
-}
-function loadImage(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read this image.'))};img.src=url;});}
-async function imageToBytes(file,type,quality){const img=await loadImage(file),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);const b=await new Promise(r=>c.toBlob(r,type,quality));return b.arrayBuffer();}
+function loadImage(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read this image.'));};img.src=url;});}
+async function imageToBytes(file,type,quality){const img=await loadImage(file),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);const b=await new Promise(r=>c.toBlob(r,type,quality));if(!b)throw new Error('Could not convert this image.');return b.arrayBuffer();}
