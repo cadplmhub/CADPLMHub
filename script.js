@@ -35,12 +35,48 @@ else if(name==='word-pdf'||name==='excel-pdf'){
  if(!window.pdfMake)throw new Error('PDF creation library unavailable. Check your internet connection.');
  let definition;
  if(name==='word-pdf'){
-   if(!window.mammoth)throw new Error('Word reader unavailable. Check your internet connection.');
-   if(!/\.docx$/i.test(files[0].name))throw new Error('Choose a .docx Word file (not legacy .doc).');
-   say('Reading Word text…');
-   const result=await mammoth.extractRawText({arrayBuffer:await files[0].arrayBuffer()});
-   const text=result.value.trim();if(!text)throw new Error('No extractable Word text found.');
-   definition={pageSize:'A4',pageMargins:[42,48,42,48],content:text.split(/\r?\n/).map(t=>({text:t||' ',margin:[0,0,0,5]})),defaultStyle:{fontSize:10,lineHeight:1.25}};
+   if(!window.mammoth)throw new Error('Word reader unavailable. Check your internet connection and refresh.');
+   if(!window.html2pdf)throw new Error('Word-to-PDF renderer unavailable. Check your internet connection and refresh.');
+   if(!/\\.docx$/i.test(files[0].name))throw new Error('Choose a .docx Word file. Legacy .doc files are not supported.');
+   say('Reading Word document…');
+   const result=await mammoth.convertToHtml(
+     {arrayBuffer:await files[0].arrayBuffer()},
+     {convertImage:mammoth.images.imgElement(image=>image.read('base64').then(data=>({
+       src:'data:'+image.contentType+';base64,'+data
+     })))}
+   );
+   if(!result.value.trim())throw new Error('No readable content found in this Word document.');
+   const stage=document.createElement('div');
+   stage.className='cadplm-word-pdf';
+   stage.innerHTML=result.value;
+   Object.assign(stage.style,{
+     position:'fixed',left:'-10000px',top:'0',width:'720px',padding:'36px',
+     background:'#fff',color:'#111',fontFamily:'Arial,sans-serif',fontSize:'12px',
+     lineHeight:'1.45',boxSizing:'border-box'
+   });
+   stage.querySelectorAll('img').forEach(img=>{
+     img.style.maxWidth='100%';img.style.height='auto';
+   });
+   stage.querySelectorAll('table').forEach(table=>{
+     table.style.width='100%';table.style.borderCollapse='collapse';
+   });
+   stage.querySelectorAll('td,th').forEach(cell=>{
+     cell.style.border='1px solid #999';cell.style.padding='5px';
+   });
+   document.body.appendChild(stage);
+   try{
+     say('Rendering Word pages…');
+     const blob=await html2pdf().set({
+       margin:[10,10,12,10],
+       image:{type:'jpeg',quality:0.96},
+       html2canvas:{scale:1.5,useCORS:true,backgroundColor:'#ffffff',logging:false},
+       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+       pagebreak:{mode:['css','legacy']}
+     }).from(stage).outputPdf('blob');
+     download(await blob.arrayBuffer(),'CADPLMHub-word-to-pdf.pdf','application/pdf');
+     say('Done! Your PDF download has started. Check page breaks and formatting.');
+   }finally{stage.remove();}
+   return;
  }else{
    if(!window.XLSX)throw new Error('Excel reader unavailable. Check your internet connection.');
    say('Reading Excel workbook…');
@@ -54,7 +90,12 @@ else if(name==='word-pdf'||name==='excel-pdf'){
      if(!rows.length){content.push({text:'(Empty worksheet)'});continue;}
      const cols=Math.max(1,...rows.map(row=>row.length));
      const body=rows.map(row=>Array.from({length:cols},(_,i)=>String(row[i]??'')));
-     content.push({table:{body,widths:Array(cols).fill('auto'),dontBreakRows:true},layout:'lightHorizontalLines',fontSize:Math.max(5,Math.min(8,12-cols/3))});
+     content.push({
+       table:{headerRows:0,body,widths:Array(cols).fill('*'),dontBreakRows:true},
+       layout:'lightHorizontalLines',
+       fontSize:Math.max(4,Math.min(8,10-cols/4)),
+       margin:[0,0,0,8]
+     });
    }
    if(!content.length)throw new Error('No sheets found in this Excel file.');
    definition={pageSize:'A3',pageOrientation:'landscape',pageMargins:[28,34,28,34],content,styles:{sheetTitle:{fontSize:16,bold:true}},defaultStyle:{fontSize:8}};
@@ -124,7 +165,7 @@ function pdfTextLines(items){
 }
 function isHeic(file){return /\.(heic|heif)$/i.test(file.name||'')||/^image\/(heic|heif)(?:-sequence)?$/i.test(file.type||'');}
 async function decodeHeic(file,format='image/png'){
- if(!window.heic2any)throw new Error('HEIC decoder not loaded. Check your internet connection and refresh.');
+ if(!window.heic2any)throw new Error('HEIC decoder did not load. Check your internet connection, disable script-blocking extensions for this site, then refresh.');
  try{
   const converted=await heic2any({blob:file,toType:format,quality:.92});
   const blob=Array.isArray(converted)?converted[0]:converted;
